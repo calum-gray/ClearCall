@@ -43,7 +43,7 @@ export class DialogueManager {
       `Welcome to ${company.tradingName}. I'm ${company.chatbotName}, your digital assistant. Ask me about balances, bills, outages, roaming, SIM swaps, plans, or stores.`,
       "greeting",
       1,
-      ["Check my balance", "Report an outage", "Help", "Speak to an agent"],
+      ["Check my account", "Check my balance", "Report an outage", "Help", "Speak to an agent"],
     );
     await this.store.appendMessage(session.id, welcome);
     return {
@@ -90,11 +90,17 @@ export class DialogueManager {
         ...session.context,
         turnCount: session.context.turnCount + 1,
         lastIntent: aiReply.intent,
-        accountNumber: aiReply.entities.accountNumber ?? session.context.accountNumber,
         postcode: aiReply.entities.postcode ?? session.context.postcode,
         escalationRequested:
           session.context.escalationRequested || Boolean(aiReply.escalate),
       };
+      if (aiReply.sessionAccount) {
+        nextContext.accountNumber = aiReply.sessionAccount.accountNumber;
+        nextContext.customerName = aiReply.sessionAccount.customerName;
+      } else if (aiReply.sessionAccount === null) {
+        delete nextContext.accountNumber;
+        delete nextContext.customerName;
+      }
 
       const assistantMessage = this.buildAssistantMessage(
         aiReply.text,
@@ -103,6 +109,9 @@ export class DialogueManager {
         aiReply.quickReplies,
       );
       await this.store.appendMessage(sessionId, assistantMessage, nextContext);
+      if (aiReply.sessionAccount === null) {
+        await this.store.clearIdentifiedCustomer(sessionId);
+      }
 
       logger.info("turn completed", {
         sessionId,
