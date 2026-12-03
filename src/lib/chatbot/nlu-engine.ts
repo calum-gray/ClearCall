@@ -1,3 +1,4 @@
+import { parseAccountMention } from "@/lib/accounts/account-id";
 import { INTENT_CATALOGUE } from "./intents";
 import type { ExtractedEntities, IntentId, NluResult } from "./types";
 
@@ -86,9 +87,9 @@ export class OfflineNluEngine {
   extractEntities(utterance: string): ExtractedEntities {
     const entities: ExtractedEntities = {};
 
-    const account = utterance.match(/\bCC[-\s]?(\d{8})\b/i);
-    if (account) {
-      entities.accountNumber = `CC-${account[1]}`;
+    const account = parseAccountMention(utterance);
+    if (account.kind === "valid") {
+      entities.accountNumber = account.accountId;
     }
 
     const postcode = utterance.match(
