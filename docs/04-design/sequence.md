@@ -24,7 +24,7 @@ sequenceDiagram
   API-->>UI: JSON reply
 ```
 
-# Sequence Diagram — Account Lookup
+# Sequence Diagram: Account Lookup
 
 ```mermaid
 sequenceDiagram
