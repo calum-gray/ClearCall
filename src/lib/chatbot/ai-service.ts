@@ -40,6 +40,8 @@ export class OfflineNluService implements IAiService {
     const lookup = await this.lookupForTurn(message, parsed, result.intent, context, closing);
     const sessionAccount = this.sessionAccountFor(closing, lookup);
     const intent = this.replyIntent(result.intent, parsed, lookup, closing);
+    const confidence =
+      lookup || parsed.kind === "invalid" ? Math.max(result.confidence, 0.9) : result.confidence;
     const text = this.compose({
       intent,
       context,
@@ -60,7 +62,7 @@ export class OfflineNluService implements IAiService {
     return {
       text,
       intent,
-      confidence: result.confidence,
+      confidence,
       entities: result.entities,
       quickReplies: article.quickReplies,
       escalate: Boolean(getIntent(intent)?.escalate),
