@@ -55,6 +55,8 @@ export interface SessionContext {
   postcode?: string;
   lastIntent?: IntentId;
   escalationRequested?: boolean;
+  /** Set when the customer ends the chat (goodbye intent). */
+  ended?: boolean;
   turnCount: number;
 }
 

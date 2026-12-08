@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { getAiService, type IAiService } from "./ai-service";
 import { getSessionStore, type SessionStore } from "./session-store";
-import { ValidationError } from "./errors";
+import { SessionEndedError, ValidationError } from "./errors";
 import { logger } from "./logger";
 import { company } from "@/lib/company";
 import type { ChatMessage, ChatResponse, SessionContext } from "./types";
@@ -76,6 +76,10 @@ export class DialogueManager {
 
   private async processTurn(sessionId: string, message: string): Promise<ChatResponse> {
     const session = await this.store.get(sessionId);
+    if (session.context.ended) {
+      throw new SessionEndedError(sessionId);
+    }
+
     const userMessage: ChatMessage = {
       id: randomUUID(),
       role: "user",
@@ -94,13 +98,15 @@ export class DialogueManager {
         postcode: aiReply.entities.postcode ?? session.context.postcode,
         escalationRequested:
           session.context.escalationRequested || Boolean(aiReply.escalate),
+        ended: session.context.ended || aiReply.intent === "goodbye",
       };
 
       const assistantMessage = this.buildAssistantMessage(
         aiReply.text,
         aiReply.intent,
         aiReply.confidence,
-        aiReply.quickReplies,
+        // Closed sessions only offer starting a new chat.
+        nextContext.ended ? ["Start a new chat"] : aiReply.quickReplies,
       );
       await this.store.appendMessage(sessionId, assistantMessage, nextContext);
 
@@ -109,6 +115,7 @@ export class DialogueManager {
         intent: aiReply.intent,
         confidence: aiReply.confidence,
         provider: aiReply.meta.provider,
+        ended: Boolean(nextContext.ended),
       });
 
       return {

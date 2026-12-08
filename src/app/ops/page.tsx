@@ -12,6 +12,7 @@ interface SessionSummary {
   turns: number;
   lastIntent: string | null;
   escalationRequested: boolean;
+  ended: boolean;
   messageCount: number;
 }
 
@@ -97,11 +98,17 @@ export default function OpsPage() {
                   )}
                 </td>
                 <td className="px-4 py-3">
-                  {session.escalationRequested ? (
-                    <Badge className="bg-[#f0783c] text-white hover:bg-[#f0783c]">Escalated</Badge>
-                  ) : (
-                    <span className="text-[var(--cc-muted)]">—</span>
-                  )}
+                  <div className="flex flex-wrap gap-1.5">
+                    {session.ended && (
+                      <Badge variant="secondary">Ended</Badge>
+                    )}
+                    {session.escalationRequested ? (
+                      <Badge className="bg-[#f0783c] text-white hover:bg-[#f0783c]">Escalated</Badge>
+                    ) : null}
+                    {!session.ended && !session.escalationRequested && (
+                      <span className="text-[var(--cc-muted)]">—</span>
+                    )}
+                  </div>
                 </td>
               </tr>
             ))}
