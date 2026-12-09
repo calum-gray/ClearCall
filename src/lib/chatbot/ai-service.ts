@@ -39,7 +39,7 @@ export class OfflineNluService implements IAiService {
     const closing = this.isClosing(message, result.intent) && parsed.kind === "absent";
     const lookup = await this.lookupForTurn(message, parsed, result.intent, context, closing);
     const sessionAccount = this.sessionAccountFor(closing, lookup);
-    const intent = this.replyIntent(result.intent, parsed, lookup, closing);
+    const intent = this.replyIntent(result.intent, parsed, lookup, closing, context);
     const confidence =
       lookup || parsed.kind === "invalid" ? Math.max(result.confidence, 0.9) : result.confidence;
     const text = this.compose({
@@ -55,7 +55,8 @@ export class OfflineNluService implements IAiService {
 
     logger.debug("offline NLU reply", {
       intent,
-      confidence: result.confidence,
+      confidence,
+      entities: result.entities,
       hasAccount: Boolean(sessionAccount),
     });
 
@@ -110,10 +111,13 @@ export class OfflineNluService implements IAiService {
     parsed: AccountIdParseResult,
     lookup: AccountLookupResult | undefined,
     closing: boolean,
+    context: SessionContext,
   ): IntentId {
     if (closing) return "goodbye";
     if (parsed.kind === "invalid") return "check_balance";
     if (lookup && classified !== "billing_enquiry" && classified !== "sim_swap") {
+      const priorIntent = context.lastIntent ? getIntent(context.lastIntent) : undefined;
+      if (priorIntent?.requiresAccount) return priorIntent.id;
       return "check_balance";
     }
     return classified;
@@ -140,7 +144,7 @@ export class OfflineNluService implements IAiService {
     if (lookup?.status === "found" && intent === "sim_swap") {
       const accountId = lookup.account.accountId;
       return (
-        `SIM replacement started for ${accountId}. Reference SW-${accountId.slice(-4)}-${Date.now().toString().slice(-4)}. ` +
+        `SIM replacement started for ${accountId} (${lookup.account.name}). Reference SW-${accountId.slice(-4)}-${Date.now().toString().slice(-4)}. ` +
         `Choose delivery: free standard (2–3 days) or £9.99 same-day courier. Reply with your preference or ask for an advisor.`
       );
     }

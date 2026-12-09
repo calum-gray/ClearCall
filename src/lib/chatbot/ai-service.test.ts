@@ -27,6 +27,59 @@ describe("OfflineNluService", () => {
     expect(reply.intent).toBe("report_outage");
     expect(reply.text.toLowerCase()).toContain("manchester");
   });
+
+  it("resumes check_balance when user replies with the demo account quick reply", async () => {
+    const reply = await service.generateReply("Use demo account CC-10482931", {
+      turnCount: 1,
+      lastIntent: "check_balance",
+    });
+    expect(reply.intent).toBe("check_balance");
+    expect(reply.text).toContain("Alex Morgan");
+    expect(reply.text).toContain("31.4 GB");
+  });
+
+  it("resumes billing_enquiry when user replies with a demo account number", async () => {
+    const reply = await service.generateReply("CC-20918344", {
+      turnCount: 1,
+      lastIntent: "billing_enquiry",
+    });
+    expect(reply.intent).toBe("billing_enquiry");
+    expect(reply.text).toContain("Jordan Patel");
+    expect(reply.text).toContain("£32.00");
+  });
+
+  it("resumes sim_swap when user replies with a demo account number", async () => {
+    const reply = await service.generateReply("Use demo account CC-10482931", {
+      turnCount: 1,
+      lastIntent: "sim_swap",
+    });
+    expect(reply.intent).toBe("sim_swap");
+    expect(reply.text).toContain("SIM replacement started for CC-10482931 (Alex Morgan)");
+  });
+
+  it("defaults to check_balance when only a demo account number is sent", async () => {
+    const reply = await service.generateReply("CC-10482931", {
+      turnCount: 0,
+    });
+    expect(reply.intent).toBe("check_balance");
+    expect(reply.text).toContain("Alex Morgan");
+  });
+
+  it("suggests demo accounts when an unknown account is used for billing or sim swap", async () => {
+    const billing = await service.generateReply("CC-99999999", {
+      turnCount: 1,
+      lastIntent: "billing_enquiry",
+    });
+    expect(billing.intent).toBe("billing_enquiry");
+    expect(billing.text).toContain("CC-10482931");
+
+    const simSwap = await service.generateReply("CC-99999999", {
+      turnCount: 1,
+      lastIntent: "sim_swap",
+    });
+    expect(simSwap.intent).toBe("sim_swap");
+    expect(simSwap.text).toContain("CC-10482931");
+  });
 });
 
 describe("ExternalLlmStubService", () => {
