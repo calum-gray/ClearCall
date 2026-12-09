@@ -11,16 +11,19 @@ import type { IntentId } from "./types";
 
 const HANDLED_BY_END_CHAT = new Set(["End chat", "Start a new chat"]);
 
-async function newManager() {
-  const store = new SessionStore(await mkdtemp(path.join(os.tmpdir(), "clara-quick-replies-")));
-  return { store, manager: new DialogueManager(new OfflineNluService(), store) };
+async function createDialogueTestFixture() {
+  const sessionStore = new SessionStore(
+    await mkdtemp(path.join(os.tmpdir(), "clara-quick-replies-")),
+  );
+  const dialogueManager = new DialogueManager(new OfflineNluService(), sessionStore);
+  return { sessionStore, dialogueManager };
 }
 
 async function clickAfter(lastIntent: IntentId, label: string) {
-  const { store, manager } = await newManager();
-  const { sessionId, context } = await manager.startSession();
-  await store.updateContext(sessionId, { ...context, lastIntent });
-  return manager.handleMessage(sessionId, label, true);
+  const { sessionStore, dialogueManager } = await createDialogueTestFixture();
+  const { sessionId, context } = await dialogueManager.startSession();
+  await sessionStore.updateContext(sessionId, { ...context, lastIntent });
+  return dialogueManager.handleMessage(sessionId, label, true);
 }
 
 function buttonsOffered() {
@@ -38,10 +41,10 @@ describe("quick-reply buttons", () => {
   });
 
   it("every welcome button gets a real answer", async () => {
-    const { manager } = await newManager();
-    const started = await manager.startSession();
+    const { dialogueManager } = await createDialogueTestFixture();
+    const started = await dialogueManager.startSession();
     for (const label of started.reply.quickReplies ?? []) {
-      const response = await manager.handleMessage(started.sessionId, label, true);
+      const response = await dialogueManager.handleMessage(started.sessionId, label, true);
       expect(response.nlu.intent, label).not.toBe("fallback");
     }
   });
@@ -77,10 +80,10 @@ describe("quick-reply buttons", () => {
   });
 
   it("treats the same text typed by hand as a normal message", async () => {
-    const { store, manager } = await newManager();
-    const { sessionId, context } = await manager.startSession();
-    await store.updateContext(sessionId, { ...context, lastIntent: "store_locator" });
-    const response = await manager.handleMessage(sessionId, "Find a store");
+    const { sessionStore, dialogueManager } = await createDialogueTestFixture();
+    const { sessionId, context } = await dialogueManager.startSession();
+    await sessionStore.updateContext(sessionId, { ...context, lastIntent: "store_locator" });
+    const response = await dialogueManager.handleMessage(sessionId, "Find a store");
     expect(response.nlu.intent).toBe("store_locator");
   });
 });
