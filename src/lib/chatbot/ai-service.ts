@@ -50,23 +50,36 @@ export class OfflineNluService implements IAiService {
     await new Promise((resolve) => setTimeout(resolve, 15 + Math.random() * 40));
 
     const result = this.nlu.classify(message);
-    const enrichedContext = mergeContext(context, result.intent, result.entities);
-    const text = this.compose(result.intent, enrichedContext, result.entities, message);
-    const article = articleFor(result.intent);
+    let intent = result.intent;
+    let confidence = result.confidence;
+
+    // Follow-up slot filling: if the user supplied an account number without
+    // repeating the intent keywords (e.g. "Use demo account CC-10482931" or
+    // just "CC-10482931"), resume the pending account-requiring intent or
+    // default to check_balance.
+    if (intent === "fallback" && result.entities.accountNumber) {
+      const priorIntent = context.lastIntent ? getIntent(context.lastIntent) : undefined;
+      intent = priorIntent?.requiresAccount ? priorIntent.id : "check_balance";
+      confidence = Math.max(confidence, 0.9);
+    }
+
+    const enrichedContext = mergeContext(context, intent, result.entities);
+    const text = this.compose(intent, enrichedContext, result.entities, message);
+    const article = articleFor(intent);
 
     logger.debug("offline NLU reply", {
-      intent: result.intent,
-      confidence: result.confidence,
+      intent,
+      confidence,
       entities: result.entities,
     });
 
     return {
       text,
-      intent: result.intent,
-      confidence: result.confidence,
+      intent,
+      confidence,
       entities: result.entities,
       quickReplies: article.quickReplies,
-      escalate: Boolean(getIntent(result.intent)?.escalate),
+      escalate: Boolean(getIntent(intent)?.escalate),
       meta: this.meta,
     };
   }
@@ -102,13 +115,17 @@ export class OfflineNluService implements IAiService {
       const demo = DEMO_ACCOUNTS[account];
       if (demo) {
         return (
-          `Latest bill preview for ${account}:\n` +
+          `Latest bill preview for ${account} (${demo.name}):\n` +
           `• Plan charge: £${demo.nextBillGbp.toFixed(2)}\n` +
           `• Status: ${demo.status}\n` +
           `• Payment method: Direct Debit on the 8th\n\n` +
           `If a line item looks wrong, I can open a billing review or escalate to an advisor.`
         );
       }
+      return (
+        `I couldn't find demo ledger data for ${account}. ` +
+        `Try CC-10482931 or CC-20918344 for the demo.`
+      );
     }
 
     if (intent === "report_outage" && postcode) {
@@ -124,8 +141,15 @@ export class OfflineNluService implements IAiService {
     }
 
     if (intent === "sim_swap" && account) {
+      const demo = DEMO_ACCOUNTS[account];
+      if (!demo) {
+        return (
+          `I couldn't find demo ledger data for ${account}. ` +
+          `Try CC-10482931 or CC-20918344 for the demo.`
+        );
+      }
       return (
-        `SIM replacement started for ${account}. Reference SW-${account.slice(-4)}-${Date.now().toString().slice(-4)}. ` +
+        `SIM replacement started for ${account} (${demo.name}). Reference SW-${account.slice(-4)}-${Date.now().toString().slice(-4)}. ` +
         `Choose delivery: free standard (2–3 days) or £9.99 same-day courier. Reply with your preference or ask for an advisor.`
       );
     }
