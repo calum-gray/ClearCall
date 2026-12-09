@@ -168,7 +168,7 @@ export function ChatPanel() {
           </Button>
         </div>
         <p className="mt-2 text-[11px] text-[var(--cc-muted)]">
-          Demo accounts: CC-10482931 · CC-20918344 · Try postcode M1 1AE for outages
+          Demo accounts: CC-10482931 active, CC-31827465 overdue, CC-42716580 fault, CC-53091827 suspended, CC-64102739 closed, CC-20918344 several services. CC-99999999 is not a real account. Outage postcode M1 1AE.
         </p>
       </form>
     </div>

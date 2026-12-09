@@ -13,7 +13,13 @@ export const KNOWLEDGE_BASE: KnowledgeArticle[] = [
     intent: "greeting",
     title: "Welcome",
     body: "Hello — I'm Clara, ClearCall's digital assistant. I can help with balances, billing, outages, roaming, SIM swaps, plan changes, and store locations. How can I help today?",
-    quickReplies: ["Check my balance", "Report an outage", "Billing help", "Speak to an agent"],
+    quickReplies: [
+      "Check my account",
+      "Check my balance",
+      "Report an outage",
+      "Billing help",
+      "Speak to an agent",
+    ],
   },
   {
     intent: "goodbye",
@@ -95,36 +101,6 @@ export function articleFor(intent: IntentId): KnowledgeArticle {
     KNOWLEDGE_BASE.find((article) => article.intent === "fallback")!
   );
 }
-
-/** Deterministic demo ledger used when a known account number is supplied. */
-export const DEMO_ACCOUNTS: Record<
-  string,
-  {
-    name: string;
-    plan: string;
-    dataLeftGb: number;
-    minutesLeft: number;
-    nextBillGbp: number;
-    status: string;
-  }
-> = {
-  "CC-10482931": {
-    name: "Alex Morgan",
-    plan: "Everyday 50",
-    dataLeftGb: 31.4,
-    minutesLeft: 9999,
-    nextBillGbp: 24.0,
-    status: "Active — Direct Debit healthy",
-  },
-  "CC-20918344": {
-    name: "Jordan Patel",
-    plan: "Unlimited Plus",
-    dataLeftGb: 999,
-    minutesLeft: 9999,
-    nextBillGbp: 32.0,
-    status: "Active — handset finance £12/mo remaining",
-  },
-};
 
 export const DEMO_OUTAGES: Record<string, string> = {
   M11AE: "Known mobile congestion in Manchester City Centre until ~18:00 today. Engineers on site.",

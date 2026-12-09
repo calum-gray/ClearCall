@@ -26,11 +26,20 @@ npm run gitlog # creates git-log.txt for the Canvas zip
 
 ### Demo accounts (for the presentation)
 
+These records are synthetic test data in `src/lib/accounts/demo-accounts.ts`. They are not real customers.
+
 | Account | What it shows |
 | --- | --- |
-| `CC-10482931` | Alex Morgan — Everyday 50 plan / balance + billing |
-| `CC-20918344` | Jordan Patel — Unlimited Plus |
+| `CC-10482931` | Alex Morgan. Active Everyday 50 mobile. Healthy balance |
+| `CC-31827465` | Samira Cole. Overdue balance |
+| `CC-42716580` | Elliot Fraser. Open broadband fault ticket |
+| `CC-53091827` | Noah Bennett. Suspended account |
+| `CC-64102739` | Harper Singh. Closed account |
+| `CC-20918344` | Jordan Patel. Mobile, broadband, and handset finance |
+| `CC-99999999` | Not in the ledger. Use this for the not-found reply |
 | Postcode `M1 1AE` | Sample outage in Manchester |
+
+A short number such as `CC-1001` is rejected. ClearCall account numbers look like `CC-12345678`.
 
 ## Folder layout
 
@@ -38,6 +47,7 @@ npm run gitlog # creates git-log.txt for the Canvas zip
 | --- | --- |
 | `src/app` | Pages and API routes (Next.js) |
 | `src/lib/chatbot` | Main chatbot logic (NLU, dialogue, storage) |
+| `src/lib/accounts` | Demo account types, ledger, and `AccountService` |
 | `src/components/chat` | Chat UI |
 | `docs/` | Write-up: requirements, design diagrams, testing, poster notes, etc. |
 | `data/sessions/` | Saved chat sessions at runtime (not committed) |
@@ -49,7 +59,7 @@ npm run gitlog # creates git-log.txt for the Canvas zip
 | GUI | React chat page + Ops page |
 | OOP | Classes in `src/lib/chatbot` |
 | Async / concurrency | async handlers + per-session queue |
-| Networking | `/api/chat`, `/api/sessions`, `/api/health` |
+| Networking | `/api/chat`, `/api/accounts/lookup`, `/api/sessions`, `/api/health` |
 | Data storage | JSON files via `SessionStore` |
 | Error handling | Validation + custom errors + fallback replies |
 | AI integration | Offline NLU behind `IAiService` (external stub exists but unused) |
