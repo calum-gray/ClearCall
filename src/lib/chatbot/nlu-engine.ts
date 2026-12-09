@@ -86,7 +86,7 @@ export class OfflineNluEngine {
   extractEntities(utterance: string): ExtractedEntities {
     const entities: ExtractedEntities = {};
 
-    const account = utterance.match(/\bCC(?:\s*[-–—]\s*|\s+)?(\d{8})\b/i);
+    const account = utterance.match(/\bCC[-\s]?(\d{8})\b/i);
     if (account) {
       entities.accountNumber = `CC-${account[1]}`;
     }

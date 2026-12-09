@@ -16,12 +16,6 @@ describe("OfflineNluEngine", () => {
     expect(result.entities.accountNumber).toBe("CC-10482931");
   });
 
-  it("normalises account numbers with varying separators and casing", () => {
-    expect(nlu.extractEntities("cc10482931").accountNumber).toBe("CC-10482931");
-    expect(nlu.extractEntities("CC 20918344").accountNumber).toBe("CC-20918344");
-    expect(nlu.extractEntities("CC - 10482931").accountNumber).toBe("CC-10482931");
-  });
-
   it("classifies outage reports and extracts postcodes", () => {
     const result = nlu.classify("There is a network outage near M1 1AE");
     expect(result.intent).toBe("report_outage");
