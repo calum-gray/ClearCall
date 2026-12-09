@@ -1,11 +1,12 @@
 import { parseAccountMention } from "@/lib/accounts/account-id";
 import { AccountService, getAccountService } from "@/lib/accounts/account-service";
 import type { AccountIdParseResult, AccountLookupResult } from "@/lib/accounts/types";
-import { articleFor, DEMO_OUTAGES } from "./knowledge-base";
+import { articleFor, DEMO_OUTAGES, nearestStoreTo } from "./knowledge-base";
 import { OfflineNluEngine } from "./nlu-engine";
 import { AiServiceUnavailableError } from "./errors";
 import { logger } from "./logger";
-import type { AiReply, AiServiceMeta, IntentId, SessionContext } from "./types";
+import type { AiReply, AiServiceMeta, IntentId, NluResult, SessionContext } from "./types";
+import type { QuickReplyAction } from "./quick-replies";
 import { getIntent } from "./intents";
 
 const ACCOUNT_INTENTS = new Set<IntentId>(["check_balance", "billing_enquiry", "sim_swap"]);
@@ -13,7 +14,11 @@ const ACCOUNT_INTENTS = new Set<IntentId>(["check_balance", "billing_enquiry", "
 /** Anything that can turn a user message + session context into a reply. */
 export interface IAiService {
   readonly meta: AiServiceMeta;
-  generateReply(message: string, context: SessionContext): Promise<AiReply>;
+  generateReply(
+    message: string,
+    context: SessionContext,
+    quickReply?: QuickReplyAction,
+  ): Promise<AiReply>;
 }
 
 export class OfflineNluService implements IAiService {
@@ -31,11 +36,15 @@ export class OfflineNluService implements IAiService {
     this.accounts = accounts;
   }
 
-  async generateReply(message: string, context: SessionContext): Promise<AiReply> {
+  async generateReply(
+    message: string,
+    context: SessionContext,
+    quickReply?: QuickReplyAction,
+  ): Promise<AiReply> {
     await new Promise((resolve) => setTimeout(resolve, 15 + Math.random() * 40));
 
     const parsed = parseAccountMention(message);
-    const result = this.nlu.classify(message);
+    const result = quickReply ? this.fromQuickReply(quickReply) : this.nlu.classify(message);
     const closing = this.isClosing(message, result.intent) && parsed.kind === "absent";
     const lookup = await this.lookupForTurn(message, parsed, result.intent, context, closing);
     const sessionAccount = this.sessionAccountFor(closing, lookup);
@@ -69,6 +78,10 @@ export class OfflineNluService implements IAiService {
       meta: this.meta,
       sessionAccount,
     };
+  }
+
+  private fromQuickReply(action: QuickReplyAction): Pick<NluResult, "intent" | "confidence" | "entities"> {
+    return { intent: action.intent, confidence: 1, entities: action.entities };
   }
 
   private isClosing(message: string, intent: IntentId): boolean {
@@ -167,6 +180,14 @@ export class OfflineNluService implements IAiService {
       );
     }
 
+    if (intent === "store_locator" && entities.postcode) {
+      return (
+        `Nearest ClearCall Experience Store to ${entities.postcode}:\n` +
+        `• ${nearestStoreTo(entities.postcode)}\n\n` +
+        `You can also book a video appointment with an advisor.`
+      );
+    }
+
     if (intent === "plan_upgrade" && entities.planName) {
       return (
         `Great choice. ${entities.planName} has been queued as a pending upgrade. ` +
@@ -221,14 +242,18 @@ export class ResilientAiService implements IAiService {
     this.meta = this.primary.meta;
   }
 
-  async generateReply(message: string, context: SessionContext): Promise<AiReply> {
+  async generateReply(
+    message: string,
+    context: SessionContext,
+    quickReply?: QuickReplyAction,
+  ): Promise<AiReply> {
     try {
-      return await this.primary.generateReply(message, context);
+      return await this.primary.generateReply(message, context, quickReply);
     } catch (error) {
       logger.warn("Primary AI provider failed; using offline NLU", {
         error: error instanceof Error ? error.message : String(error),
       });
-      const reply = await this.fallback.generateReply(message, context);
+      const reply = await this.fallback.generateReply(message, context, quickReply);
       return {
         ...reply,
         text: `${reply.text}\n\n_(Offline reply — the other AI provider wasn’t available.)_`,

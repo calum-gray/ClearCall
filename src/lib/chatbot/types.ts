@@ -69,6 +69,7 @@ export interface ChatSession {
 export interface ChatRequest {
   sessionId?: string;
   message: string;
+  quickReply?: boolean;
 }
 
 export interface ChatResponse {

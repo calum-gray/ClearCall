@@ -3,6 +3,7 @@ import { getAiService, type IAiService } from "./ai-service";
 import { getSessionStore, type SessionStore } from "./session-store";
 import { ValidationError } from "./errors";
 import { logger } from "./logger";
+import { resolveQuickReply } from "./quick-replies";
 import { company } from "@/lib/company";
 import type { ChatMessage, ChatResponse, SessionContext } from "./types";
 
@@ -54,7 +55,11 @@ export class DialogueManager {
     };
   }
 
-  async handleMessage(sessionId: string | undefined, message: string): Promise<ChatResponse> {
+  async handleMessage(
+    sessionId: string | undefined,
+    message: string,
+    fromQuickReply = false,
+  ): Promise<ChatResponse> {
     const trimmed = message?.trim();
     if (!trimmed) {
       throw new ValidationError("Message must not be empty.");
@@ -70,12 +75,19 @@ export class DialogueManager {
     }
 
     return this.queue.enqueue(activeSessionId, () =>
-      this.processTurn(activeSessionId!, trimmed),
+      this.processTurn(activeSessionId!, trimmed, fromQuickReply),
     );
   }
 
-  private async processTurn(sessionId: string, message: string): Promise<ChatResponse> {
+  private async processTurn(
+    sessionId: string,
+    message: string,
+    fromQuickReply: boolean,
+  ): Promise<ChatResponse> {
     const session = await this.store.get(sessionId);
+    const quickReply = fromQuickReply
+      ? resolveQuickReply(message, session.context.lastIntent)
+      : undefined;
     const userMessage: ChatMessage = {
       id: randomUUID(),
       role: "user",
@@ -85,7 +97,7 @@ export class DialogueManager {
     await this.store.appendMessage(sessionId, userMessage);
 
     try {
-      const aiReply = await this.ai.generateReply(message, session.context);
+      const aiReply = await this.ai.generateReply(message, session.context, quickReply);
       const nextContext: SessionContext = {
         ...session.context,
         turnCount: session.context.turnCount + 1,

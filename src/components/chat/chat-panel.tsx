@@ -46,7 +46,7 @@ export function ChatPanel() {
     }
   }
 
-  async function sendMessage(text: string) {
+  async function sendMessage(text: string, source: "typed" | "quick-reply" = "typed") {
     const trimmed = text.trim();
     if (!trimmed || sending) return;
 
@@ -66,7 +66,11 @@ export function ChatPanel() {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId, message: trimmed }),
+          body: JSON.stringify({
+            sessionId,
+            message: trimmed,
+            quickReply: source === "quick-reply",
+          }),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -133,7 +137,7 @@ export function ChatPanel() {
         <QuickReplies
           replies={quickReplies}
           disabled={sending}
-          onSelect={(text) => void sendMessage(text)}
+          onSelect={(text) => void sendMessage(text, "quick-reply")}
         />
         {error && (
           <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
