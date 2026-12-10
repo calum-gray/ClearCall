@@ -18,7 +18,7 @@ export function ChatPanel() {
   const [ended, setEnded] = useState(false);
   const [booting, setBooting] = useState(true);
   const [pending, startTransition] = useTransition();
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const sending = pending || booting;
   const inputLocked = sending || ended;
 
@@ -27,7 +27,8 @@ export function ChatPanel() {
   }, []);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages, quickReplies, error, ended]);
 
   async function bootstrap() {
@@ -101,7 +102,7 @@ export function ChatPanel() {
   }
 
   return (
-    <div className="flex h-full min-h-[28rem] flex-col overflow-hidden rounded-[1.75rem] border border-[var(--cc-line)] bg-[var(--cc-panel)] shadow-[0_24px_60px_-28px_rgba(11,55,64,0.45)]">
+    <div className="flex h-[min(40rem,80vh)] flex-col overflow-hidden rounded-[1.75rem] border border-[var(--cc-line)] bg-[var(--cc-panel)] shadow-[0_24px_60px_-28px_rgba(11,55,64,0.45)]">
       <header className="flex items-center justify-between gap-3 border-b border-[var(--cc-line)] bg-white/60 px-4 py-3 backdrop-blur">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-[var(--cc-ink)]">
@@ -127,7 +128,7 @@ export function ChatPanel() {
         </Button>
       </header>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
         {booting && (
           <div className="flex items-center gap-2 text-sm text-[var(--cc-muted)]">
             <Loader2 className="size-4 animate-spin" />
@@ -156,7 +157,6 @@ export function ChatPanel() {
             <span>{error}</span>
           </div>
         )}
-        <div ref={bottomRef} />
       </div>
 
       {ended ? (
@@ -210,7 +210,7 @@ export function ChatPanel() {
             </Button>
           </div>
           <p className="mt-2 text-[11px] text-[var(--cc-muted)]">
-            Demo accounts: CC-10482931 · CC-20918344 · Try postcode M1 1AE for outages
+            Demo accounts: CC-10482931 active, CC-31827465 overdue, CC-42716580 fault, CC-53091827 suspended, CC-64102739 closed, CC-20918344 several services. CC-99999999 is not a real account. Outage postcode M1 1AE.
           </p>
         </form>
       )}

@@ -23,3 +23,29 @@ sequenceDiagram
   DM-->>API: ChatResponse
   API-->>UI: JSON reply
 ```
+
+# Sequence Diagram: Account Lookup
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant ChatPanel
+  participant ChatApi as POST_/api/chat
+  participant Dialogue as DialogueManager
+  participant Nlu as OfflineNluService
+  participant Accounts as AccountService
+  participant Repo as InMemoryAccountRepository
+  participant Session as SessionStore
+
+  User->>ChatPanel: my account is CC-10482931 thanks
+  ChatPanel->>ChatApi: POST /api/chat
+  ChatApi->>Dialogue: handleMessage
+  Dialogue->>Nlu: generateReply
+  Nlu->>Accounts: findAccount
+  Accounts->>Repo: findById CC-10482931
+  Repo-->>Accounts: DemoAccount
+  Accounts-->>Nlu: found
+  Nlu-->>Dialogue: reply plus sessionAccount
+  Dialogue->>Session: save accountNumber and customerName
+  Dialogue-->>ChatPanel: Clara reply
+```

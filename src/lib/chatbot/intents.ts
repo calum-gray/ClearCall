@@ -45,6 +45,7 @@ export const INTENT_CATALOGUE: IntentDefinition[] = [
       "how much credit do I have",
       "remaining minutes",
       "check my allowance",
+      "check my account",
     ],
     keywords: [
       "balance",
@@ -54,6 +55,7 @@ export const INTENT_CATALOGUE: IntentDefinition[] = [
       "minutes",
       "data left",
       "usage",
+      "check my account",
     ],
     requiresAccount: true,
   },

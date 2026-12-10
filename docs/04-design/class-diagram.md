@@ -43,12 +43,39 @@ classDiagram
     +warn()
     +error()
   }
+  class AccountRepository {
+    <<interface>>
+    +findById(accountId) Promise~DemoAccount~
+  }
+  class InMemoryAccountRepository {
+    +findById(accountId) Promise~DemoAccount~
+  }
+  class AccountService {
+    -repository AccountRepository
+    -timeoutMs number
+    +findAccount(raw) Promise~AccountLookupResult~
+    +describeAccount(account) string
+  }
+  class DemoAccount {
+    +accountId string
+    +name string
+    +status string
+    +balanceGbp number
+    +plan string
+    +services AccountServiceLine[]
+    +openTickets AccountTicket[]
+    +contractEnd string
+  }
 
   IAiService <|.. OfflineNluService
   IAiService <|.. ExternalLlmStubService
   IAiService <|.. ResilientAiService
   ResilientAiService --> IAiService
   OfflineNluService --> OfflineNluEngine
+  OfflineNluService --> AccountService
+  AccountRepository <|.. InMemoryAccountRepository
+  AccountService --> AccountRepository
+  AccountService --> DemoAccount
   DialogueManager --> IAiService
   DialogueManager --> SessionStore
   DialogueManager --> ChatbotLogger

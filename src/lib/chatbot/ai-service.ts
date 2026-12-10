@@ -1,35 +1,19 @@
-import { articleFor, DEMO_ACCOUNTS, DEMO_OUTAGES } from "./knowledge-base";
+import { parseAccountMention } from "@/lib/accounts/account-id";
+import { AccountService, getAccountService } from "@/lib/accounts/account-service";
+import type { AccountIdParseResult, AccountLookupResult } from "@/lib/accounts/types";
+import { articleFor, DEMO_OUTAGES } from "./knowledge-base";
 import { OfflineNluEngine } from "./nlu-engine";
 import { AiServiceUnavailableError } from "./errors";
 import { logger } from "./logger";
-import type {
-  AiReply,
-  AiServiceMeta,
-  IntentId,
-  SessionContext,
-} from "./types";
+import type { AiReply, AiServiceMeta, IntentId, SessionContext } from "./types";
 import { getIntent } from "./intents";
+
+const ACCOUNT_INTENTS = new Set<IntentId>(["check_balance", "billing_enquiry", "sim_swap"]);
 
 /** Anything that can turn a user message + session context into a reply. */
 export interface IAiService {
   readonly meta: AiServiceMeta;
   generateReply(message: string, context: SessionContext): Promise<AiReply>;
-}
-
-function mergeContext(
-  context: SessionContext,
-  intent: IntentId,
-  entities: AiReply["entities"],
-): SessionContext {
-  const next: SessionContext = {
-    ...context,
-    lastIntent: intent,
-    turnCount: context.turnCount + 1,
-  };
-  if (entities.accountNumber) next.accountNumber = entities.accountNumber;
-  if (entities.postcode) next.postcode = entities.postcode;
-  if (getIntent(intent)?.escalate) next.escalationRequested = true;
-  return next;
 }
 
 export class OfflineNluService implements IAiService {
@@ -40,75 +24,139 @@ export class OfflineNluService implements IAiService {
   };
 
   private readonly nlu: OfflineNluEngine;
+  private readonly accounts: AccountService;
 
-  constructor(nlu = new OfflineNluEngine()) {
+  constructor(nlu = new OfflineNluEngine(), accounts = getAccountService()) {
     this.nlu = nlu;
+    this.accounts = accounts;
   }
 
   async generateReply(message: string, context: SessionContext): Promise<AiReply> {
-    // Small delay so the API path stays async (same shape as a remote call).
     await new Promise((resolve) => setTimeout(resolve, 15 + Math.random() * 40));
 
+    const parsed = parseAccountMention(message);
     const result = this.nlu.classify(message);
-    const enrichedContext = mergeContext(context, result.intent, result.entities);
-    const text = this.compose(result.intent, enrichedContext, result.entities, message);
-    const article = articleFor(result.intent);
+    const closing = this.isClosing(message, result.intent) && parsed.kind === "absent";
+    const lookup = await this.lookupForTurn(message, parsed, result.intent, context, closing);
+    const sessionAccount = this.sessionAccountFor(closing, lookup);
+    const intent = this.replyIntent(result.intent, parsed, lookup, closing, context);
+    const confidence =
+      lookup || parsed.kind === "invalid" ? Math.max(result.confidence, 0.9) : result.confidence;
+    const text = this.compose({
+      intent,
+      context,
+      entities: result.entities,
+      rawMessage: message,
+      parsed,
+      lookup,
+      closing,
+    });
+    const article = articleFor(intent);
 
     logger.debug("offline NLU reply", {
-      intent: result.intent,
-      confidence: result.confidence,
+      intent,
+      confidence,
       entities: result.entities,
+      hasAccount: Boolean(sessionAccount),
     });
 
     return {
       text,
-      intent: result.intent,
-      confidence: result.confidence,
+      intent,
+      confidence,
       entities: result.entities,
       quickReplies: article.quickReplies,
-      escalate: Boolean(getIntent(result.intent)?.escalate),
+      escalate: Boolean(getIntent(intent)?.escalate),
       meta: this.meta,
+      sessionAccount,
     };
   }
 
-  private compose(
+  private isClosing(message: string, intent: IntentId): boolean {
+    return message.trim().toLowerCase() === "end chat" || intent === "goodbye";
+  }
+
+  private async lookupForTurn(
+    message: string,
+    parsed: AccountIdParseResult,
     intent: IntentId,
     context: SessionContext,
-    entities: AiReply["entities"],
-    rawMessage: string,
-  ): string {
-    const account = entities.accountNumber ?? context.accountNumber;
+    closing: boolean,
+  ): Promise<AccountLookupResult | undefined> {
+    if (closing) return undefined;
+    if (parsed.kind === "invalid") return this.accounts.findAccount(message);
+    if (parsed.kind === "valid") return this.accounts.findAccount(parsed.accountId);
+    if (context.accountNumber && ACCOUNT_INTENTS.has(intent)) {
+      return this.accounts.findAccount(context.accountNumber);
+    }
+    return undefined;
+  }
+
+  private sessionAccountFor(
+    closing: boolean,
+    lookup: AccountLookupResult | undefined,
+  ): AiReply["sessionAccount"] {
+    if (closing) return null;
+    if (lookup?.status === "found") {
+      return {
+        accountNumber: lookup.account.accountId,
+        customerName: lookup.account.name,
+      };
+    }
+    return undefined;
+  }
+
+  private replyIntent(
+    classified: IntentId,
+    parsed: AccountIdParseResult,
+    lookup: AccountLookupResult | undefined,
+    closing: boolean,
+    context: SessionContext,
+  ): IntentId {
+    if (closing) return "goodbye";
+    if (parsed.kind === "invalid") return "check_balance";
+    if (lookup && classified !== "billing_enquiry" && classified !== "sim_swap") {
+      const priorIntent = context.lastIntent ? getIntent(context.lastIntent) : undefined;
+      if (priorIntent?.requiresAccount) return priorIntent.id;
+      return "check_balance";
+    }
+    return classified;
+  }
+
+  private compose(input: {
+    intent: IntentId;
+    context: SessionContext;
+    entities: AiReply["entities"];
+    rawMessage: string;
+    parsed: AccountIdParseResult;
+    lookup: AccountLookupResult | undefined;
+    closing: boolean;
+  }): string {
+    const { intent, context, entities, rawMessage, parsed, lookup, closing } = input;
     const postcode = entities.postcode ?? context.postcode;
     const base = articleFor(intent).body;
 
-    if (intent === "check_balance" && account) {
-      const demo = DEMO_ACCOUNTS[account];
-      if (demo) {
-        return (
-          `Account ${account} (${demo.name}) — ${demo.plan}\n` +
-          `• Data remaining: ${demo.dataLeftGb} GB\n` +
-          `• Minutes: ${demo.minutesLeft === 9999 ? "Unlimited" : demo.minutesLeft}\n` +
-          `• Next bill: £${demo.nextBillGbp.toFixed(2)}\n` +
-          `• Status: ${demo.status}`
-        );
-      }
+    if (closing) return articleFor("goodbye").body;
+    if (parsed.kind === "invalid") return parsed.message;
+    if (lookup?.status === "not_found" || lookup?.status === "unavailable" || lookup?.status === "invalid") {
+      return lookup.message;
+    }
+    if (lookup?.status === "found" && intent === "sim_swap") {
+      const accountId = lookup.account.accountId;
       return (
-        `I couldn't find demo ledger data for ${account}. ` +
-        `Try CC-10482931 or CC-20918344 for the demo.`
+        `SIM replacement started for ${accountId} (${lookup.account.name}). Reference SW-${accountId.slice(-4)}-${Date.now().toString().slice(-4)}. ` +
+        `Choose delivery: free standard (2–3 days) or £9.99 same-day courier. Reply with your preference or ask for an advisor.`
       );
     }
-
-    if (intent === "billing_enquiry" && account) {
-      const demo = DEMO_ACCOUNTS[account];
-      if (demo) {
-        return (
-          `Latest bill preview for ${account}:\n` +
-          `• Plan charge: £${demo.nextBillGbp.toFixed(2)}\n` +
-          `• Status: ${demo.status}\n` +
-          `• Payment method: Direct Debit on the 8th\n\n` +
-          `If a line item looks wrong, I can open a billing review or escalate to an advisor.`
-        );
-      }
+    if (lookup?.status === "found" && intent === "billing_enquiry") {
+      return (
+        `Latest bill preview for ${lookup.account.accountId}:\n` +
+        `${this.accounts.describeAccount(lookup.account)}\n\n` +
+        `If a line item looks wrong, I can open a billing review or escalate to an advisor.`
+      );
+    }
+    if (lookup?.status === "found") {
+      return this.accounts.describeAccount(lookup.account);
     }
 
     if (intent === "report_outage" && postcode) {
@@ -123,16 +171,9 @@ export class OfflineNluService implements IAiService {
       );
     }
 
-    if (intent === "sim_swap" && account) {
-      return (
-        `SIM replacement started for ${account}. Reference SW-${account.slice(-4)}-${Date.now().toString().slice(-4)}. ` +
-        `Choose delivery: free standard (2–3 days) or £9.99 same-day courier. Reply with your preference or ask for an advisor.`
-      );
-    }
-
     if (intent === "plan_upgrade" && entities.planName) {
       return (
-        `Great choice — ${entities.planName} has been queued as a pending upgrade. ` +
+        `Great choice. ${entities.planName} has been queued as a pending upgrade. ` +
         `It will activate on your next bill cycle with no early-exit fee. ` +
         `Shall I confirm, or would you like to compare another plan?`
       );
@@ -141,14 +182,6 @@ export class OfflineNluService implements IAiService {
     if (intent === "complaint") {
       const detail = rawMessage.length > 40 ? `\n\nLogged summary: "${rawMessage.trim()}"` : "";
       return `${base}${detail}`;
-    }
-
-    if ((intent === "check_balance" || intent === "billing_enquiry" || intent === "sim_swap") && !account) {
-      return base;
-    }
-
-    if (intent === "report_outage" && !postcode) {
-      return base;
     }
 
     return base;

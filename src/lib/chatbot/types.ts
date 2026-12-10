@@ -94,4 +94,6 @@ export interface AiReply {
   quickReplies?: string[];
   escalate?: boolean;
   meta: AiServiceMeta;
+  /** Set when a customer is identified, null when the chat ends, omitted to leave the session unchanged. */
+  sessionAccount?: { accountNumber: string; customerName: string } | null;
 }
