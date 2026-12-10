@@ -11,8 +11,25 @@ export const INTENT_CATALOGUE: IntentDefinition[] = [
   {
     id: "goodbye",
     description: "Customer ends the conversation",
-    examples: ["bye", "thanks goodbye", "that's all", "speak later", "end chat"],
-    keywords: ["bye", "goodbye", "thanks", "thank", "later", "done", "cheers", "end chat"],
+    examples: [
+      "bye",
+      "thanks goodbye",
+      "that's all",
+      "speak later",
+      "end chat",
+      "end the chat",
+      "close chat",
+    ],
+    keywords: [
+      "bye",
+      "goodbye",
+      "end chat",
+      "close chat",
+      "end conversation",
+      "that's all",
+      "speak later",
+      "cheers",
+    ],
   },
   {
     id: "help",

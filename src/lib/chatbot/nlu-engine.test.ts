@@ -47,4 +47,10 @@ describe("OfflineNluEngine", () => {
     const result = nlu.classify("I want to speak to a human agent please");
     expect(result.intent).toBe("speak_to_agent");
   });
+
+  it("classifies End chat as goodbye", () => {
+    const result = nlu.classify("End chat");
+    expect(result.intent).toBe("goodbye");
+    expect(result.confidence).toBeGreaterThan(0.28);
+  });
 });
