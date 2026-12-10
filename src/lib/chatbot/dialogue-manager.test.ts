@@ -83,8 +83,14 @@ describe("DialogueManager integration", () => {
     const stored = await store.get(started.sessionId);
     expect(stored.context.accountNumber).toBeUndefined();
     expect(stored.context.customerName).toBeUndefined();
+    expect(stored.context.ended).toBe(true);
 
-    const again = await manager.handleMessage(started.sessionId, "What's my balance?");
+    await expect(
+      manager.handleMessage(started.sessionId, "What's my balance?"),
+    ).rejects.toMatchObject({ code: "SESSION_ENDED", status: 409 });
+
+    const restarted = await manager.startSession();
+    const again = await manager.handleMessage(restarted.sessionId, "What's my balance?");
     expect(again.reply.content).toMatch(/account number/i);
     expect(again.reply.content).not.toContain("Alex Morgan");
   });
@@ -105,5 +111,24 @@ describe("DialogueManager integration", () => {
     const stored = await store.get(started.sessionId);
     // welcome + 2 user + 2 assistant
     expect(stored.messages.length).toBe(5);
+  });
+
+  it("ends the session on goodbye and rejects further messages", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "clara-sessions-"));
+    const store = new SessionStore(dir);
+    const manager = new DialogueManager(new OfflineNluService(), store);
+    const started = await manager.startSession();
+
+    const goodbye = await manager.handleMessage(started.sessionId, "End chat");
+    expect(goodbye.nlu.intent).toBe("goodbye");
+    expect(goodbye.context.ended).toBe(true);
+    expect(goodbye.reply.quickReplies).toEqual(["Start a new chat"]);
+
+    const stored = await store.get(started.sessionId);
+    expect(stored.context.ended).toBe(true);
+
+    await expect(
+      manager.handleMessage(started.sessionId, "check my balance"),
+    ).rejects.toMatchObject({ code: "SESSION_ENDED", status: 409 });
   });
 });
