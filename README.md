@@ -2,6 +2,8 @@
 
 Group project for **MK6004 Advanced Programming** (Assignment 1).
 
+**Repository:** [calum-gray/ClearCall: A collaborative Uni Project on the creation of an AI Chatbot assistant](https://github.com/calum-gray/ClearCall)
+
 We built a customer service chatbot for a made-up UK telecom company, **ClearCall Communications**. The bot is called **Clara**. It can help with common support questions like balances, bills, outages, roaming, SIM swaps, plan changes, and store finding.
 
 Clara does **not** call ChatGPT or any other paid AI API. It uses our own offline intent matching (keywords + examples + simple entity extraction). There is an `IAiService` interface in the code so we could plug in a real AI provider later if we wanted to — for the demo we keep it offline so it always runs from the Canvas zip.
