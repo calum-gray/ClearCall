@@ -107,3 +107,14 @@ export const DEMO_OUTAGES: Record<string, string> = {
   B12AA: "No active ClearCall incidents near B1 2AA. Try a router/phone restart if issues continue.",
   E201AA: "Fibre maintenance window in Stratford (E20) overnight 00:00–05:00. Mobile unaffected.",
 };
+
+const EXPERIENCE_STORES_BY_POSTCODE_AREA: Record<string, string> = {
+  M: "Manchester Arndale — Open 09:00–18:00",
+  B: "Birmingham Bullring — Open 09:30–18:00",
+};
+const DEFAULT_EXPERIENCE_STORE = "London Westfield Stratford — Open 10:00–20:00";
+
+export function nearestStoreTo(postcode: string): string {
+  const area = postcode.trim().toUpperCase().match(/^[A-Z]+/)?.[0] ?? "";
+  return EXPERIENCE_STORES_BY_POSTCODE_AREA[area] ?? DEFAULT_EXPERIENCE_STORE;
+}

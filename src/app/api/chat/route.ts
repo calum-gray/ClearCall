@@ -21,7 +21,11 @@ export async function POST(request: Request) {
     }
 
     const manager = getDialogueManager();
-    const result = await manager.handleMessage(parsed.data.sessionId, parsed.data.message);
+    const result = await manager.handleMessage(
+      parsed.data.sessionId,
+      parsed.data.message,
+      parsed.data.quickReply,
+    );
     return NextResponse.json(result);
   } catch (error) {
     logger.error("POST /api/chat failed", {
