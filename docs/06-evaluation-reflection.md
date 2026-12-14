@@ -7,7 +7,7 @@ For this coursework, yes — within the scope we set. Clara has a web UI, classi
 What it doesn’t do (on purpose / for time):
 
 - It only knows the intents we taught it — not every possible sentence  
-- Only two demo accounts in the fake billing data  
+- Six synthetic demo accounts, plus `CC-99999999` for the not-found path
 - No real CRM or live billing system hooked up  
 
 ## Non-functional checks
@@ -15,7 +15,7 @@ What it doesn’t do (on purpose / for time):
 | NFR | Result | Notes |
 | --- | --- | --- |
 | Usability | Met | Works on desktop/phone; Enter sends a message |
-| Performance | Met | Offline replies are usually under a second here |
+| Performance | Met | Offline replies are usually under a second here. Account lookup test stays under 500ms (NFR9) |
 | Reliability | Met | Bad input gets a clear error; failures get a safe reply |
 | Maintainability | Met | Split into modules with docs |
 | Scalability | Partly | Queue helps concurrency; JSON files wouldn’t scale forever |

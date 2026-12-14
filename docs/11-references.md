@@ -18,4 +18,6 @@ Sommerville, I. (2016). *Software engineering* (10th ed.). Pearson.
 
 Vitest. (n.d.). *Documentation*. https://vitest.dev/
 
-> Add generative-AI tool citations used by the group to [10-ai-acknowledgement.md](./10-ai-acknowledgement.md) and list them here before Canvas submission.
+Cursor. (2026). *Cursor* [AI coding assistant]. https://cursor.com/
+
+> Add any further generative-AI tool citations used by the group to [10-ai-acknowledgement.md](./10-ai-acknowledgement.md) and list them here before Canvas submission.

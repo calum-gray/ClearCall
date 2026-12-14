@@ -25,6 +25,7 @@ export async function GET(request: Request) {
         turns: s.context.turnCount,
         lastIntent: s.context.lastIntent ?? null,
         escalationRequested: s.context.escalationRequested ?? false,
+        ended: s.context.ended ?? false,
         messageCount: s.messages.length,
       })),
     });

@@ -24,6 +24,17 @@ export class SessionNotFoundError extends ChatbotError {
   }
 }
 
+export class SessionEndedError extends ChatbotError {
+  constructor(sessionId: string) {
+    super(
+      `Session ${sessionId} has ended. Start a new chat to continue.`,
+      "SESSION_ENDED",
+      409,
+    );
+    this.name = "SessionEndedError";
+  }
+}
+
 export class AiServiceUnavailableError extends ChatbotError {
   constructor(detail: string) {
     super(detail, "AI_UNAVAILABLE", 503);

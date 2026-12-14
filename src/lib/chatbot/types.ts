@@ -55,6 +55,8 @@ export interface SessionContext {
   postcode?: string;
   lastIntent?: IntentId;
   escalationRequested?: boolean;
+  /** Set when the customer ends the chat (goodbye intent). */
+  ended?: boolean;
   turnCount: number;
 }
 
@@ -69,6 +71,7 @@ export interface ChatSession {
 export interface ChatRequest {
   sessionId?: string;
   message: string;
+  quickReply?: boolean;
 }
 
 export interface ChatResponse {
@@ -92,4 +95,6 @@ export interface AiReply {
   quickReplies?: string[];
   escalate?: boolean;
   meta: AiServiceMeta;
+  /** Set when a customer is identified, null when the chat ends, omitted to leave the session unchanged. */
+  sessionAccount?: { accountNumber: string; customerName: string } | null;
 }

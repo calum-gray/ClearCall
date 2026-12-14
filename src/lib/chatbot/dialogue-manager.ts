@@ -1,8 +1,9 @@
 import { randomUUID } from "crypto";
 import { getAiService, type IAiService } from "./ai-service";
 import { getSessionStore, type SessionStore } from "./session-store";
-import { ValidationError } from "./errors";
+import { SessionEndedError, ValidationError } from "./errors";
 import { logger } from "./logger";
+import { resolveQuickReply } from "./quick-replies";
 import { company } from "@/lib/company";
 import type { ChatMessage, ChatResponse, SessionContext } from "./types";
 
@@ -43,7 +44,7 @@ export class DialogueManager {
       `Welcome to ${company.tradingName}. I'm ${company.chatbotName}, your digital assistant. Ask me about balances, bills, outages, roaming, SIM swaps, plans, or stores.`,
       "greeting",
       1,
-      ["Check my balance", "Report an outage", "Help", "Speak to an agent"],
+      ["Check my account", "Check my balance", "Report an outage", "Help", "Speak to an agent"],
     );
     await this.store.appendMessage(session.id, welcome);
     return {
@@ -54,7 +55,11 @@ export class DialogueManager {
     };
   }
 
-  async handleMessage(sessionId: string | undefined, message: string): Promise<ChatResponse> {
+  async handleMessage(
+    sessionId: string | undefined,
+    message: string,
+    fromQuickReply = false,
+  ): Promise<ChatResponse> {
     const trimmed = message?.trim();
     if (!trimmed) {
       throw new ValidationError("Message must not be empty.");
@@ -70,12 +75,23 @@ export class DialogueManager {
     }
 
     return this.queue.enqueue(activeSessionId, () =>
-      this.processTurn(activeSessionId!, trimmed),
+      this.processTurn(activeSessionId!, trimmed, fromQuickReply),
     );
   }
 
-  private async processTurn(sessionId: string, message: string): Promise<ChatResponse> {
+  private async processTurn(
+    sessionId: string,
+    message: string,
+    fromQuickReply: boolean,
+  ): Promise<ChatResponse> {
     const session = await this.store.get(sessionId);
+    if (session.context.ended) {
+      throw new SessionEndedError(sessionId);
+    }
+
+    const quickReply = fromQuickReply
+      ? resolveQuickReply(message, session.context.lastIntent)
+      : undefined;
     const userMessage: ChatMessage = {
       id: randomUUID(),
       role: "user",
@@ -85,30 +101,42 @@ export class DialogueManager {
     await this.store.appendMessage(sessionId, userMessage);
 
     try {
-      const aiReply = await this.ai.generateReply(message, session.context);
+      const aiReply = await this.ai.generateReply(message, session.context, quickReply);
       const nextContext: SessionContext = {
         ...session.context,
         turnCount: session.context.turnCount + 1,
         lastIntent: aiReply.intent,
-        accountNumber: aiReply.entities.accountNumber ?? session.context.accountNumber,
         postcode: aiReply.entities.postcode ?? session.context.postcode,
         escalationRequested:
           session.context.escalationRequested || Boolean(aiReply.escalate),
+        ended: session.context.ended || aiReply.intent === "goodbye",
       };
+      if (aiReply.sessionAccount) {
+        nextContext.accountNumber = aiReply.sessionAccount.accountNumber;
+        nextContext.customerName = aiReply.sessionAccount.customerName;
+      } else if (aiReply.sessionAccount === null) {
+        delete nextContext.accountNumber;
+        delete nextContext.customerName;
+      }
 
       const assistantMessage = this.buildAssistantMessage(
         aiReply.text,
         aiReply.intent,
         aiReply.confidence,
-        aiReply.quickReplies,
+        // Closed sessions only offer starting a new chat.
+        nextContext.ended ? ["Start a new chat"] : aiReply.quickReplies,
       );
       await this.store.appendMessage(sessionId, assistantMessage, nextContext);
+      if (aiReply.sessionAccount === null) {
+        await this.store.clearIdentifiedCustomer(sessionId);
+      }
 
       logger.info("turn completed", {
         sessionId,
         intent: aiReply.intent,
         confidence: aiReply.confidence,
         provider: aiReply.meta.provider,
+        ended: Boolean(nextContext.ended),
       });
 
       return {

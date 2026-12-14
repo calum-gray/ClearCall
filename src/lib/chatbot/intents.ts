@@ -11,8 +11,25 @@ export const INTENT_CATALOGUE: IntentDefinition[] = [
   {
     id: "goodbye",
     description: "Customer ends the conversation",
-    examples: ["bye", "thanks goodbye", "that's all", "speak later"],
-    keywords: ["bye", "goodbye", "thanks", "thank", "later", "done", "cheers"],
+    examples: [
+      "bye",
+      "thanks goodbye",
+      "that's all",
+      "speak later",
+      "end chat",
+      "end the chat",
+      "close chat",
+    ],
+    keywords: [
+      "bye",
+      "goodbye",
+      "end chat",
+      "close chat",
+      "end conversation",
+      "that's all",
+      "speak later",
+      "cheers",
+    ],
   },
   {
     id: "help",
@@ -28,6 +45,7 @@ export const INTENT_CATALOGUE: IntentDefinition[] = [
       "how much credit do I have",
       "remaining minutes",
       "check my allowance",
+      "check my account",
     ],
     keywords: [
       "balance",
@@ -37,6 +55,7 @@ export const INTENT_CATALOGUE: IntentDefinition[] = [
       "minutes",
       "data left",
       "usage",
+      "check my account",
     ],
     requiresAccount: true,
   },

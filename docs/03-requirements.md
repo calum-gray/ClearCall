@@ -14,6 +14,10 @@
 | FR8 | Operations staff can list recent sessions (ops dashboard) | Should |
 | FR9 | Health endpoint reports service and AI provider metadata | Should |
 | FR10 | AI logic sits behind `IAiService` (we use offline NLU; stub exists for a future external provider) | Must |
+| FR11 | The system shall look up a customer by account number | Must |
+| FR12 | The system shall tell the user when no account matches | Must |
+| FR13 | The system shall remember the identified account for the session and clear it when the chat ends | Must |
+| FR14 | The system shall reject a malformed account number with a format hint and shall not crash | Must |
 
 ## Non-functional requirements
 
@@ -27,6 +31,7 @@
 | NFR6 | Security | Input length limits; no secrets required; demo accounts only (no live PII) |
 | NFR7 | Observability | Structured logging; intent/confidence surfaced in UI |
 | NFR8 | Testability | Unit + integration tests via Vitest; reproducible demo fixtures |
+| NFR9 | Lookup performance and data | Local lookup under 500ms. Demo data is synthetic. Lookup logs omit personal fields |
 
 ## Out of scope
 

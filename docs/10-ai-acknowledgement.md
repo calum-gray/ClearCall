@@ -12,12 +12,12 @@ List any generative AI tools the group used while building or writing docs, for 
 
 | Tool | What we used it for |
 | --- | --- |
-| e.g. ChatGPT / Copilot / Cursor | e.g. explaining an error, drafting a paragraph, suggesting a test |
+| Cursor | Task 3 demo account lookup. Structured `AccountService`, drafted the account-id parser (then adjusted it against the unit tests), and drafted the requirements, diagram, and README edits. The tests and the live replies were checked in the repo afterwards. |
 
 If you used a grammar checker, note that too (per university guidance).
 
 Example APA7 style reference (change to match what you actually used):
 
-> OpenAI. (2026). *ChatGPT* [Large language model]. https://chatgpt.com/
+> Cursor. (2026). *Cursor* [AI coding assistant]. https://cursor.com/
 
 We are responsible for checking the final work is accurate and that the live demo matches what we submitted.

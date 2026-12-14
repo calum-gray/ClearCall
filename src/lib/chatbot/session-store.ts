@@ -111,6 +111,24 @@ export class SessionStore {
     return structuredClone(session);
   }
 
+  /**
+   * Drops the identified customer from this session. The transcript stays.
+   * Goodbye and End chat both use this, so a later end-chat flow can call the same method.
+   */
+  async clearIdentifiedCustomer(sessionId: string): Promise<ChatSession> {
+    await this.ensureReady();
+    const session = this.cache.get(sessionId);
+    if (!session) throw new SessionNotFoundError(sessionId);
+    const context: SessionContext = { ...session.context };
+    delete context.accountNumber;
+    delete context.customerName;
+    session.context = context;
+    session.updatedAt = new Date().toISOString();
+    this.cache.set(sessionId, session);
+    await this.enqueueWrite(() => this.persist(session));
+    return structuredClone(session);
+  }
+
   async updateContext(sessionId: string, context: SessionContext): Promise<ChatSession> {
     await this.ensureReady();
     const session = this.cache.get(sessionId);
